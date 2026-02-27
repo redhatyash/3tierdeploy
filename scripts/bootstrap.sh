@@ -19,7 +19,6 @@ echo "📦 Creating S3 state bucket..."
 aws s3api create-bucket \
   --bucket "$STATE_BUCKET" \
   --region "$AWS_REGION" \
-  --create-bucket-configuration LocationConstraint="$AWS_REGION" \
   2>/dev/null || echo "   Bucket already exists."
 
 aws s3api put-bucket-versioning \
@@ -62,37 +61,37 @@ echo "📝 Updating Terraform backend config..."
 sed -i "s/your-terraform-state-bucket/$STATE_BUCKET/" \
   terraform/environments/prod/main.tf
 
-# ── Deploy Infrastructure ─────────────────────────────────────────────────────
-echo ""
-echo "🏗️  Initializing Terraform..."
-cd terraform/environments/prod
-terraform init
+# # ── Deploy Infrastructure ─────────────────────────────────────────────────────
+# echo ""
+# echo "🏗️  Initializing Terraform..."
+# cd terraform/environments/prod
+# terraform init
 
-echo ""
-echo "📋 Planning..."
-terraform plan -var-file="prod.tfvars" -out=tfplan
+# echo ""
+# echo "📋 Planning..."
+# terraform plan -var-file="prod.tfvars" -out=tfplan
 
-echo ""
-read -p "Apply infrastructure? (yes/no): " CONFIRM
-if [[ "$CONFIRM" == "yes" ]]; then
-  terraform apply tfplan
-  echo ""
-  echo "✅ Infrastructure deployed!"
+# echo ""
+# read -p "Apply infrastructure? (yes/no): " CONFIRM
+# if [[ "$CONFIRM" == "yes" ]]; then
+#   terraform apply tfplan
+#   echo ""
+#   echo "✅ Infrastructure deployed!"
   
-  # Update kubeconfig
-  CLUSTER_NAME=$(terraform output -raw cluster_name 2>/dev/null || echo "${PROJECT}-prod-eks")
-  echo ""
-  echo "🔧 Configuring kubectl..."
-  aws eks update-kubeconfig --region "$AWS_REGION" --name "$CLUSTER_NAME"
+#   # Update kubeconfig
+#   CLUSTER_NAME=$(terraform output -raw cluster_name 2>/dev/null || echo "${PROJECT}-prod-eks")
+#   echo ""
+#   echo "🔧 Configuring kubectl..."
+#   aws eks update-kubeconfig --region "$AWS_REGION" --name "$CLUSTER_NAME"
   
-  # Apply K8s manifests
-  echo ""
-  echo "🛡️  Applying RBAC + Network Policies..."
-  cd ../../..
-  kubectl apply -f k8s/rbac/
-  kubectl apply -f k8s/network-policies/
-  kubectl apply -f k8s/pod-security/
-  echo "✅ Bootstrap complete!"
-else
-  echo "Aborted."
-fi
+#   # Apply K8s manifests
+#   echo ""
+#   echo "🛡️  Applying RBAC + Network Policies..."
+#   cd ../../..
+#   kubectl apply -f k8s/rbac/
+#   kubectl apply -f k8s/network-policies/
+#   kubectl apply -f k8s/pod-security/
+#   echo "✅ Bootstrap complete!"
+# else
+#   echo "Aborted."
+# fi
