@@ -1,0 +1,10 @@
+variable "aws_region"         { type = string }
+variable "project_name"       { type = string }
+variable "team"               { type = string }
+variable "kubernetes_version" { type = string }
+variable "vpc_cidr"           { type = string }
+variable "availability_zones" { type = list(string) }
+variable "allowed_cidr_blocks"{ type = list(string) }
+variable "db_instance_class"  { type = string }
+variable "github_org"         { type = string }
+variable "github_repo"        { type = string }

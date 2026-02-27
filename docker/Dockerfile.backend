@@ -1,0 +1,51 @@
+###############################################################################
+# Backend Dockerfile — Multi-stage (development + production)
+# Place at: src/backend/Dockerfile
+###############################################################################
+
+# ── Stage 1: Dependencies ─────────────────────────────────────────────────────
+FROM node:20-alpine AS deps
+
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production
+
+# ── Stage 2: Development ──────────────────────────────────────────────────────
+FROM node:20-alpine AS development
+
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci  # Includes devDependencies for hot reload
+
+COPY . .
+EXPOSE 3000
+CMD ["npm", "run", "dev"]
+
+# ── Stage 3: Production ───────────────────────────────────────────────────────
+FROM node:20-alpine AS production
+
+# Security: run as non-root
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S -u 1001 -G nodejs nodeuser
+
+WORKDIR /app
+
+# Copy only prod deps from deps stage
+COPY --from=deps --chown=nodeuser:nodejs /app/node_modules ./node_modules
+COPY --chown=nodeuser:nodejs . .
+
+# Remove devDependencies and test files
+RUN rm -rf test/ tests/ *.test.js **/*.spec.js
+
+USER nodeuser
+EXPOSE 3000
+
+ARG BUILD_DATE
+ARG GIT_COMMIT
+LABEL org.opencontainers.image.created="$BUILD_DATE" \
+      org.opencontainers.image.revision="$GIT_COMMIT"
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:3000/health/live || exit 1
+
+CMD ["node", "src/server.js"]
